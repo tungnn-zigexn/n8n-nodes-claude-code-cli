@@ -1,0 +1,523 @@
+{
+  "updatedAt": "2026-06-14T13:30:26.971Z",
+  "createdAt": "2026-06-07T13:12:00.483Z",
+  "id": "NYwlJSi8stHkaPv6",
+  "name": "Daily Standup",
+  "description": null,
+  "active": true,
+  "isArchived": false,
+  "nodes": [
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -80,
+        96
+      ],
+      "id": "8fe431ac-9b6d-4c74-9602-4bac4a50e850",
+      "name": "When clicking ‘Execute workflow’"
+    },
+    {
+      "parameters": {
+        "jsCode": "\n  function grab(name) {\n    try { return $(name).all().map(i => i.json); } catch (e) { return []; }\n  }\n\n  // --- GitHub ---\n  let gh = grab('GitHub Commits');\n  if (gh.length === 1 && Array.isArray(gh[0])) gh = gh[0];\n  const ghLines = gh.length\n    ? gh.map(c => `- ${(c.sha||'').slice(0,7)} ${(c.commit?.message||'').split('\\n')[0]}`).join('\\n')\n    : '- (no commits in last 24h)';\n\n  // --- Redmine ({ issues: [...] }) ---\n  let rm = grab('Redmine Issues');\n  let issues = (rm.length === 1 && Array.isArray(rm[0]?.issues)) ? rm[0].issues : rm;\n  const rmLines = issues.length\n    ? issues.map(i => `- #${i.id} [${i.status?.name||''}] ${i.subject||''}`).join('\\n')\n    : '- (no Redmine issues)';\n\n  const activity = `\n  GitHub commits (last 24h):\n  ${ghLines}\n\n  Redmine issues assigned to me:\n  ${rmLines}\n\n  Slack messages today:\n  - (Slack chưa kết nối)\n  `.trim();\n\n  return [{ json: { activity } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        576,
+        0
+      ],
+      "id": "f00e78b6-d7b4-4949-bbe8-7059e234d9ca",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "connectionMode": "docker",
+        "operation": "resumeSession",
+        "prompt": "=  =Based on the following activity, write a daily standup in EXACTLY this format:\n\n  Yesterday:\n  - ...\n  Today:\n  - ...\n  Blockers:\n  - ...\n\n  Output only the standup, no preamble.\n\n  Activity:\n  {{ $json.activity }}",
+        "sessionId": "00000000-0000-4000-8000-000000000042",
+        "toolPermissions": {},
+        "options": {
+          "systemPrompt": "You are a concise daily standup assistant for a software engineer. Summarize activity into Yesterday / Today / Blockers. Be terse and factual.\nAt the very end, add a line \"Memory check:\" stating whether you recall my previous standup and summarize it in one sentence."
+        }
+      },
+      "type": "n8n-nodes-claude-code-cli.claudeCode",
+      "typeVersion": 1,
+      "position": [
+        1008,
+        -192
+      ],
+      "id": "75c03e5c-076a-448c-8bf5-0b8d898bb09f",
+      "name": "Claude Code",
+      "credentials": {
+        "claudeCodeDockerApi": {
+          "id": "YSOg9GwE1fiArOUx",
+          "name": "Claude Code Local account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "url": "https://api.github.com/repos/tungnn-zigexn/react-portfolio-template/commits",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "githubApi",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "since",
+              "value": "=={{ $now.minus({ hours: 24 }).toISO() }}"
+            },
+            {
+              "name": "author",
+              "value": "tungnn-zigexn"
+            },
+            {
+              "name": "per_page",
+              "value": "50"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        192,
+        96
+      ],
+      "id": "d2596d75-7c7d-4e29-8b6f-f202aff0dbd7",
+      "name": "GitHub Commits",
+      "credentials": {
+        "githubApi": {
+          "id": "sKQd8h2hkSyVWijf",
+          "name": "GitHub account"
+        }
+      }
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        416,
+        0
+      ],
+      "id": "69288d84-5447-467a-94a1-7c87a6626952",
+      "name": "Merge"
+    },
+    {
+      "parameters": {
+        "url": "https://dev.zigexn.vn/issues.json",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBasicAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "assigned_to_id",
+              "value": "me"
+            },
+            {
+              "name": "status_id",
+              "value": "closed"
+            },
+            {
+              "name": "sort",
+              "value": "updated_on:desc"
+            },
+            {
+              "name": "limit",
+              "value": "25"
+            }
+          ]
+        },
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Redmine-API-Key",
+              "value": "<REDMINE_API_KEY_REDACTED>"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        192,
+        -160
+      ],
+      "id": "9e8c5218-1782-4243-b70d-e75b1cbc68b6",
+      "name": "Redmine Issues",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "PcpG6hFNqyChgZYH",
+          "name": "Header Auth account"
+        },
+        "httpBasicAuth": {
+          "id": "M7ZZTbuQE4Libuhi",
+          "name": "Unnamed credential"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "inputSource": "passthrough"
+      },
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -80,
+        -160
+      ],
+      "id": "b2a9556b-ddc2-45ee-8c83-c1a22e4e099a",
+      "name": "When Executed by Another Workflow"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "98f68b1d-f5b3-4a45-81d3-f80832698fd2",
+              "leftValue": "={{ $json.activity }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            },
+            {
+              "id": "a500d704-f44c-4949-a13f-d67d6b2683c4",
+              "leftValue": "={{ $json.activity }}",
+              "rightValue": "GitHub",
+              "operator": {
+                "type": "string",
+                "operation": "contains"
+              }
+            },
+            {
+              "id": "0b91e233-d170-47bc-b08f-89ae17388859",
+              "leftValue": "={{ $json.activity }}",
+              "rightValue": "Redmine",
+              "operator": {
+                "type": "string",
+                "operation": "contains"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        752,
+        0
+      ],
+      "id": "73bb69a9-a8c4-48fe-b9c2-55eea8d682b5",
+      "name": "Validate Input"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "37c0ac58-0c16-451e-96a3-1b8e42754c6b",
+              "leftValue": "={{ $json.success }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            },
+            {
+              "id": "a9a5efb4-f599-44b6-b3e7-2f28347da57f",
+              "leftValue": "={{ $json.output }}",
+              "rightValue": "Yesterday",
+              "operator": {
+                "type": "string",
+                "operation": "contains"
+              }
+            },
+            {
+              "id": "5d9939af-6c3f-408b-a610-a1c5cfe1bbaa",
+              "leftValue": "={{ $json.output }}",
+              "rightValue": "Today",
+              "operator": {
+                "type": "string",
+                "operation": "contains"
+              }
+            },
+            {
+              "id": "e0f98e2b-1426-49ff-9c8b-56c862345667",
+              "leftValue": "={{ $json.output }}",
+              "rightValue": "Blockers",
+              "operator": {
+                "type": "string",
+                "operation": "contains"
+              }
+            },
+            {
+              "id": "7cfe6598-3ba0-4536-bafe-6ff96fc6599d",
+              "leftValue": "={{ $json.output }}",
+              "rightValue": "Memory check",
+              "operator": {
+                "type": "string",
+                "operation": "contains"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        1200,
+        -192
+      ],
+      "id": "d0171a9e-5df0-4be1-b361-866150fd0365",
+      "name": "Validate Output"
+    },
+    {
+      "parameters": {
+        "errorMessage": "  ❌ Input invalid: activity data missing or malformed"
+      },
+      "type": "n8n-nodes-base.stopAndError",
+      "typeVersion": 1,
+      "position": [
+        1008,
+        144
+      ],
+      "id": "adb8bba8-ab68-47fc-a943-ff0a809ac3a4",
+      "name": "Fail: Bad Input"
+    },
+    {
+      "parameters": {
+        "errorMessage": "❌ Output invalid: standup missing required sections or Claude failed"
+      },
+      "type": "n8n-nodes-base.stopAndError",
+      "typeVersion": 1,
+      "position": [
+        1440,
+        -48
+      ],
+      "id": "00d059b3-f243-4f1f-8a20-5ce3a7cf06eb",
+      "name": "Fail: Bad Output."
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "c785fe97-53f3-4703-9400-14f08697cd73",
+              "name": "status",
+              "value": "posted",
+              "type": "string"
+            },
+            {
+              "id": "0ec6808b-0c5c-4923-bc95-46ab0d68b09b",
+              "name": "standup",
+              "value": "={{ $json.output }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1440,
+        -320
+      ],
+      "id": "a42051ca-065d-4642-bf37-49f7a86585c9",
+      "name": "✅ Standup Ready"
+    }
+  ],
+  "connections": {
+    "When clicking ‘Execute workflow’": {
+      "main": [
+        [
+          {
+            "node": "Redmine Issues",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "GitHub Commits",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "Validate Input",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "GitHub Commits": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Merge": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Redmine Issues": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "When Executed by Another Workflow": {
+      "main": [
+        [
+          {
+            "node": "Redmine Issues",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "GitHub Commits",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate Input": {
+      "main": [
+        [
+          {
+            "node": "Claude Code",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Fail: Bad Input",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate Output": {
+      "main": [
+        [
+          {
+            "node": "✅ Standup Ready",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Fail: Bad Output.",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Claude Code": {
+      "main": [
+        [
+          {
+            "node": "Validate Output",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "timeSavedMode": "fixed",
+    "callerPolicy": "workflowsFromSameOwner",
+    "availableInMCP": false
+  },
+  "staticData": null,
+  "meta": {
+    "templateCredsSetupCompleted": true
+  },
+  "nodeGroups": [],
+  "pinData": {},
+  "versionId": "ab9316f4-b446-40bd-b4eb-7c8af48e4260",
+  "activeVersionId": "66da8718-b536-4116-b0b3-8256eedd0996",
+  "versionCounter": 148,
+  "triggerCount": 0,
+  "tags": [],
+  "shared": [
+    {
+      "updatedAt": "2026-06-07T13:12:00.486Z",
+      "createdAt": "2026-06-07T13:12:00.486Z",
+      "role": "workflow:owner",
+      "workflowId": "NYwlJSi8stHkaPv6",
+      "projectId": "OftfWO3O36gWGo5p",
+      "project": {
+        "updatedAt": "2026-06-03T10:12:48.710Z",
+        "createdAt": "2026-06-03T10:12:05.287Z",
+        "id": "OftfWO3O36gWGo5p",
+        "name": "Tùng Ngọc <tungnguyenngoc@zigexn.vn>",
+        "type": "personal",
+        "icon": null,
+        "description": null,
+        "creatorId": "0f8ca5f9-57f2-4907-8109-ac16104da32f"
+      }
+    }
+  ],
+  "versionMetadata": {
+    "name": null,
+    "description": null
+  }
+}
